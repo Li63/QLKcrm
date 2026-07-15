@@ -1,0 +1,279 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  users     User[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id                 String                @id @default(cuid())
+  email              String                @unique
+  passwordHash       String
+  name               String
+  role               String
+  active             Boolean               @default(true)
+  departmentId       String?
+  department         Department?           @relation(fields: [departmentId], references: [id])
+  operatedLeads      Lead[]                @relation("OperationsOwner")
+  salesLeads         Lead[]                @relation("SalesOwner")
+  submittedInvalids  LeadInvalidation[]    @relation("InvalidationSubmitter")
+  submittedTransfers Transfer[]            @relation("TransferSubmitter")
+  ledgerEntries      CommissionLedger[]    @relation("LedgerBeneficiary")
+  payslips           Payslip[]
+  audits             AuditLog[]
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+}
+
+model Lead {
+  id               String             @id @default(cuid())
+  name             String
+  companyName      String?
+  phone            String
+  source           String
+  status           String             @default("PENDING")
+  operationsId     String?
+  salesOwnerId     String?
+  operationsOwner  User?              @relation("OperationsOwner", fields: [operationsId], references: [id])
+  salesOwner       User?              @relation("SalesOwner", fields: [salesOwnerId], references: [id])
+  touches          LeadTouch[]
+  invalidation     LeadInvalidation?
+  customer         Customer?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+}
+
+model LeadTouch {
+  id        String   @id @default(cuid())
+  leadId    String
+  note      String
+  occurredAt DateTime @default(now())
+  lead      Lead     @relation(fields: [leadId], references: [id])
+}
+
+model LeadInvalidation {
+  id                 String       @id @default(cuid())
+  leadId             String       @unique
+  reason             String
+  contactCheckResult String
+  status             String       @default("SUBMITTED")
+  submittedById      String
+  decisionReason     String?
+  decidedAt          DateTime?
+  lead               Lead         @relation(fields: [leadId], references: [id])
+  submittedBy        User         @relation("InvalidationSubmitter", fields: [submittedById], references: [id])
+  appeals            LeadAppeal[]
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+}
+
+model LeadAppeal {
+  id             String           @id @default(cuid())
+  invalidationId String
+  content        String
+  status         String           @default("SUBMITTED")
+  decision       String?
+  decisionReason String?
+  invalidation   LeadInvalidation @relation(fields: [invalidationId], references: [id])
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+model Customer {
+  id            String     @id @default(cuid())
+  name          String
+  leadId        String?    @unique
+  currentOwnerId String?
+  status        String     @default("ACTIVE")
+  lead          Lead?      @relation(fields: [leadId], references: [id])
+  contracts     Contract[]
+  orders        Order[]
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model Contract {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  customerId  String
+  startsAt    DateTime
+  endsAt      DateTime
+  status      String   @default("ACTIVE")
+  customer    Customer @relation(fields: [customerId], references: [id])
+  orders      Order[]
+  transfers   Transfer[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Order {
+  id             String             @id @default(cuid())
+  code           String             @unique
+  customerId     String
+  contractId     String?
+  businessType   String
+  amountCents    Int
+  status         String             @default("ACTIVE")
+  customer       Customer           @relation(fields: [customerId], references: [id])
+  contract       Contract?          @relation(fields: [contractId], references: [id])
+  receipts       Receipt[]
+  refunds        Refund[]
+  ledgers        CommissionLedger[]
+  technicalPlans TechnicalAllocation[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+}
+
+model Receipt {
+  id           String             @id @default(cuid())
+  orderId      String
+  amountCents  Int
+  confirmedAt  DateTime
+  status       String             @default("CONFIRMED")
+  order        Order              @relation(fields: [orderId], references: [id])
+  ledgers      CommissionLedger[]
+  createdAt    DateTime           @default(now())
+}
+
+model Refund {
+  id           String             @id @default(cuid())
+  orderId      String
+  amountCents  Int
+  refundedAt   DateTime
+  order        Order              @relation(fields: [orderId], references: [id])
+  ledgers      CommissionLedger[]
+  createdAt    DateTime           @default(now())
+}
+
+model CommissionRuleVersion {
+  id            String             @id @default(cuid())
+  name          String
+  version       Int
+  status        String             @default("DRAFT")
+  definitionJson String
+  effectiveFrom DateTime
+  approvedAt    DateTime?
+  ledgers       CommissionLedger[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@unique([name, version])
+}
+
+model CommissionLedger {
+  id            String                 @id @default(cuid())
+  beneficiaryId String
+  amountCents   Int
+  status        String                 @default("PENDING")
+  snapshotJson  String
+  receiptId     String?
+  refundId      String?
+  orderId       String?
+  ruleVersionId String?
+  payrollRunId  String?
+  beneficiary   User                   @relation("LedgerBeneficiary", fields: [beneficiaryId], references: [id])
+  receipt       Receipt?               @relation(fields: [receiptId], references: [id])
+  refund        Refund?                @relation(fields: [refundId], references: [id])
+  order         Order?                 @relation(fields: [orderId], references: [id])
+  ruleVersion   CommissionRuleVersion? @relation(fields: [ruleVersionId], references: [id])
+  payrollRun    PayrollRun?            @relation(fields: [payrollRunId], references: [id])
+  createdAt     DateTime               @default(now())
+}
+
+model Transfer {
+  id                    String   @id @default(cuid())
+  contractId            String
+  submittedById         String
+  fromUserId            String
+  toUserId              String
+  handoverChecklistDone Boolean  @default(false)
+  customerIntroDone     Boolean  @default(false)
+  materialsDelivered    Boolean  @default(false)
+  status                String   @default("SUBMITTED")
+  effectiveFrom         DateTime?
+  effectiveUntil        DateTime?
+  contract              Contract @relation(fields: [contractId], references: [id])
+  submittedBy           User     @relation("TransferSubmitter", fields: [submittedById], references: [id])
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model TechnicalAllocation {
+  id            String                    @id @default(cuid())
+  orderId       String
+  status        String                    @default("SUBMITTED")
+  effectiveFrom DateTime
+  order         Order                     @relation(fields: [orderId], references: [id])
+  members       TechnicalAllocationMember[]
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+}
+
+model TechnicalAllocationMember {
+  id           String              @id @default(cuid())
+  allocationId String
+  userId       String
+  roleLabel    String
+  weightBps    Int
+  confirmedAt  DateTime?
+  allocation   TechnicalAllocation @relation(fields: [allocationId], references: [id])
+}
+
+model PayrollRun {
+  id        String             @id @default(cuid())
+  month     String             @unique
+  status    String             @default("DRAFT")
+  ledgers   CommissionLedger[]
+  payslips  Payslip[]
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+}
+
+model Payslip {
+  id             String     @id @default(cuid())
+  payrollRunId   String
+  userId         String
+  fixedCents     Int        @default(0)
+  commissionCents Int       @default(0)
+  adjustmentCents Int       @default(0)
+  totalCents     Int
+  lockedAt       DateTime?
+  payrollRun     PayrollRun @relation(fields: [payrollRunId], references: [id])
+  user           User       @relation(fields: [userId], references: [id])
+
+  @@unique([payrollRunId, userId])
+}
+
+model Approval {
+  id         String   @id @default(cuid())
+  targetType String
+  targetId   String
+  stage      String
+  status     String   @default("PENDING")
+  actorId    String?
+  comment    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  targetType String
+  targetId   String
+  action     String
+  beforeJson String?
+  afterJson  String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  createdAt  DateTime @default(now())
+}

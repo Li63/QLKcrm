@@ -1,0 +1,8 @@
+node_modules/
+.next/
+coverage/
+*.db
+*.db-journal
+.env
+.env.local
+*.tsbuildinfo
