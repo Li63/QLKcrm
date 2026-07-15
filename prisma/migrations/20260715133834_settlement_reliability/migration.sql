@@ -41,7 +41,7 @@ CREATE TABLE "new_Receipt" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "Receipt_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-INSERT INTO "new_Receipt" ("amountCents", "confirmedAt", "createdAt", "id", "orderId", "status") SELECT "amountCents", "confirmedAt", "createdAt", "id", "orderId", "status" FROM "Receipt";
+INSERT INTO "new_Receipt" ("amountCents", "confirmedAt", "createdAt", "id", "idempotencyKey", "orderId", "status") SELECT "amountCents", "confirmedAt", "createdAt", "id", 'legacy-receipt-' || "id", "orderId", "status" FROM "Receipt";
 DROP TABLE "Receipt";
 ALTER TABLE "new_Receipt" RENAME TO "Receipt";
 CREATE UNIQUE INDEX "Receipt_idempotencyKey_key" ON "Receipt"("idempotencyKey");
@@ -54,7 +54,7 @@ CREATE TABLE "new_Refund" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "Refund_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
-INSERT INTO "new_Refund" ("amountCents", "createdAt", "id", "orderId", "refundedAt") SELECT "amountCents", "createdAt", "id", "orderId", "refundedAt" FROM "Refund";
+INSERT INTO "new_Refund" ("amountCents", "createdAt", "id", "idempotencyKey", "orderId", "refundedAt") SELECT "amountCents", "createdAt", "id", 'legacy-refund-' || "id", "orderId", "refundedAt" FROM "Refund";
 DROP TABLE "Refund";
 ALTER TABLE "new_Refund" RENAME TO "Refund";
 CREATE UNIQUE INDEX "Refund_idempotencyKey_key" ON "Refund"("idempotencyKey");

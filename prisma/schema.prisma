@@ -31,6 +31,8 @@ model User {
   ledgerEntries      CommissionLedger[]    @relation("LedgerBeneficiary")
   payslips           Payslip[]
   audits             AuditLog[]
+  notifications      Notification[]
+  attachments        Attachment[]
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
 }
@@ -42,6 +44,10 @@ model Lead {
   phone            String
   source           String
   status           String             @default("PENDING")
+  stage            String             @default("NEW")
+  expectedCents    Int                @default(0)
+  nextFollowUpAt   DateTime?
+  lostReason       String?
   operationsId     String?
   salesOwnerId     String?
   operationsOwner  User?              @relation("OperationsOwner", fields: [operationsId], references: [id])
@@ -49,6 +55,7 @@ model Lead {
   touches          LeadTouch[]
   invalidation     LeadInvalidation?
   customer         Customer?
+  followUps        FollowUp[]
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
 }
@@ -95,11 +102,89 @@ model Customer {
   leadId        String?    @unique
   currentOwnerId String?
   status        String     @default("ACTIVE")
+  industry      String?
+  region        String?
+  level         String     @default("NORMAL")
   lead          Lead?      @relation(fields: [leadId], references: [id])
   contracts     Contract[]
   orders        Order[]
+  contacts      CustomerContact[]
+  followUps     FollowUp[]
+  renewals      RenewalTask[]
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
+}
+
+model Attachment {
+  id          String   @id @default(cuid())
+  targetType  String
+  targetId    String
+  fileName    String
+  storageKey  String
+  mimeType    String
+  sizeBytes   Int
+  uploadedById String
+  uploadedBy  User     @relation(fields: [uploadedById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([targetType, targetId])
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String
+  content     String
+  href        String?
+  readAt      DateTime?
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([userId, readAt])
+}
+
+model CustomerContact {
+  id          String   @id @default(cuid())
+  customerId  String
+  name        String
+  phone       String?
+  email       String?
+  wechat      String?
+  isPrimary   Boolean  @default(false)
+  customer    Customer @relation(fields: [customerId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([phone])
+  @@index([email])
+}
+
+model FollowUp {
+  id          String    @id @default(cuid())
+  leadId      String?
+  customerId  String?
+  ownerId     String
+  content     String
+  happenedAt  DateTime  @default(now())
+  nextAt      DateTime?
+  lead        Lead?     @relation(fields: [leadId], references: [id])
+  customer    Customer? @relation(fields: [customerId], references: [id])
+  createdAt   DateTime  @default(now())
+
+  @@index([ownerId, nextAt])
+}
+
+model RenewalTask {
+  id          String   @id @default(cuid())
+  customerId  String
+  contractId  String   @unique
+  ownerId     String?
+  dueAt       DateTime
+  status      String   @default("PENDING")
+  customer    Customer @relation(fields: [customerId], references: [id])
+  contract    Contract @relation(fields: [contractId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 model Contract {
@@ -112,6 +197,7 @@ model Contract {
   customer    Customer @relation(fields: [customerId], references: [id])
   orders      Order[]
   transfers   Transfer[]
+  renewal     RenewalTask?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
