@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import type { Prisma } from '@prisma/client';
 
 export type AuditEntry = {
   actorId?: string;
@@ -9,8 +10,10 @@ export type AuditEntry = {
   after?: unknown;
 };
 
-export async function writeAudit(entry: AuditEntry) {
-  return db.auditLog.create({
+type AuditClient = Pick<Prisma.TransactionClient, 'auditLog'>;
+
+export async function writeAudit(entry: AuditEntry, client: AuditClient = db) {
+  return client.auditLog.create({
     data: {
       actorId: entry.actorId,
       targetType: entry.targetType,

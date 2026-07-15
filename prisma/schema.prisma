@@ -139,6 +139,7 @@ model Receipt {
   orderId      String
   amountCents  Int
   confirmedAt  DateTime
+  idempotencyKey String            @unique
   status       String             @default("CONFIRMED")
   order        Order              @relation(fields: [orderId], references: [id])
   ledgers      CommissionLedger[]
@@ -150,6 +151,7 @@ model Refund {
   orderId      String
   amountCents  Int
   refundedAt   DateTime
+  idempotencyKey String            @unique
   order        Order              @relation(fields: [orderId], references: [id])
   ledgers      CommissionLedger[]
   createdAt    DateTime           @default(now())
@@ -181,6 +183,7 @@ model CommissionLedger {
   orderId       String?
   ruleVersionId String?
   payrollRunId  String?
+  occurredAt    DateTime           @default(now())
   beneficiary   User                   @relation("LedgerBeneficiary", fields: [beneficiaryId], references: [id])
   receipt       Receipt?               @relation(fields: [receiptId], references: [id])
   refund        Refund?                @relation(fields: [refundId], references: [id])

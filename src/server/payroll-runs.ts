@@ -1,16 +1,14 @@
 import { db } from '@/lib/db';
 import { requireRole, type Actor } from '@/lib/auth';
 import { writeAudit } from './audit';
-
-const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
+import { financialMonthBounds } from './financial-validation';
 
 export async function createPayrollRun(actor: Actor, month: string) {
   requireRole(actor, ['OWNER', 'HR']);
-  if (!monthPattern.test(month)) throw new Error('PAYROLL_MONTH_INVALID');
+  const { start, end } = financialMonthBounds(month);
   const exists = await db.payrollRun.findUnique({ where: { month } });
   if (exists) throw new Error('PAYROLL_RUN_EXISTS');
-  const end = new Date(`${month}-01T00:00:00.000Z`); end.setUTCMonth(end.getUTCMonth() + 1);
-  const ledgers = await db.commissionLedger.findMany({ where: { status: 'PENDING', payrollRunId: null, createdAt: { lt: end } } });
+  const ledgers = await db.commissionLedger.findMany({ where: { status: 'PENDING', payrollRunId: null, occurredAt: { gte: start, lt: end } } });
   const byUser = ledgers.reduce<Record<string, number>>((output, ledger) => ({ ...output, [ledger.beneficiaryId]: (output[ledger.beneficiaryId] ?? 0) + ledger.amountCents }), {});
   const run = await db.$transaction(async (tx) => {
     const created = await tx.payrollRun.create({ data: { month, payslips: { create: Object.entries(byUser).map(([userId, commissionCents]) => ({ userId, commissionCents, totalCents: commissionCents })) } } });
