@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "db:postgres:push": "node scripts/prepare-postgres-schema.cjs && prisma db push --schema prisma/.schema.postgres.prisma"
   },
   "prisma": {
     "seed": "node prisma/seed.cjs"
@@ -23,6 +25,7 @@
     "zod": "^3.24.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.0",
     "@types/bcryptjs": "^2.4.6",

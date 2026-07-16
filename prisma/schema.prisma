@@ -148,15 +148,15 @@ model CustomerContact {
   customerId  String
   name        String
   phone       String?
+  phoneNormalized String? @unique
   email       String?
+  emailNormalized String? @unique
   wechat      String?
   isPrimary   Boolean  @default(false)
   customer    Customer @relation(fields: [customerId], references: [id])
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  @@index([phone])
-  @@index([email])
 }
 
 model FollowUp {

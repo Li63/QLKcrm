@@ -10,10 +10,12 @@ services:
   app:
     build: .
     depends_on: [db]
+    ports: ["3000:3000"]
     environment:
       DATABASE_URL: postgresql://crm:crm-local-only@db:5432/crm?schema=public
       AUTH_SECRET: change-me-before-production
-    ports: ["3000:3000"]
-    command: sh -c "npx prisma migrate deploy && npm run start"
+      UPLOAD_DIR: /app/uploads
+    volumes: [uploads-data:/app/uploads]
 volumes:
   postgres-data:
+  uploads-data:

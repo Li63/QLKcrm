@@ -7,3 +7,5 @@ coverage/
 .env.local
 *.tsbuildinfo
 .worktrees/
+uploads/
+test-results/

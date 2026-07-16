@@ -1,0 +1,5 @@
+import { db } from '@/lib/db';
+import { requirePortalUser } from '@/server/portal-user';
+import { requirePermission } from '@/lib/permissions';
+export const dynamic = 'force-dynamic';
+export default async function AuditPage() { const user = await requirePortalUser(); requirePermission(user, 'audit'); const logs = await db.auditLog.findMany({ include: { actor: { select: { name: true, email: true } } }, orderBy: { createdAt: 'desc' }, take: 200 }); return <><header className="page-header"><div><p className="eyebrow">治理中心</p><h1>审计中心</h1><p>记录财务、客户、审批、附件等高风险操作的操作者和前后状态。</p></div></header><section className="panel"><table><thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>对象</th><th>变更摘要</th></tr></thead><tbody>{logs.map((log) => <tr key={log.id}><td>{log.createdAt.toLocaleString('zh-CN')}</td><td>{log.actor?.name || '系统'}</td><td>{log.action}</td><td>{log.targetType}<br /><small>{log.targetId}</small></td><td><small>{log.afterJson?.slice(0, 120) || log.beforeJson?.slice(0, 120) || '—'}</small></td></tr>)}</tbody></table></section></>; }

@@ -3,10 +3,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npx prisma generate && npm run build
+RUN node scripts/prepare-postgres-schema.cjs && npx prisma generate --schema prisma/.schema.postgres.prisma && npm run build
 
 FROM node:22-alpine
 WORKDIR /app
 COPY --from=build /app ./
 EXPOSE 3000
-CMD ["npm", "run", "start"]
+CMD ["sh", "-c", "node scripts/prepare-postgres-schema.cjs && npx prisma db push --schema prisma/.schema.postgres.prisma --skip-generate && npm run start"]
